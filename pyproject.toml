@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "redis-okta"
+version = "0.1.0"
+description = "Okta credentials provider implementation for Redis-py client"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "Redis Inc.", email = "oss@redis.com" }]
+keywords = ["Redis", "Okta", "OAuth", "authentication"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
+]
+dependencies = [
+    # TODO before publishing: raise this to the first redis-py release that ships
+    # redis.auth.token_credential_provider. Releases up to 8.2.1 do not have it;
+    # until then, install redis-py from its repository.
+    "redis>=8.2.0",
+    "PyJWT>=2.15.0,<3",
+    # The Okta Client SDK is in alpha, so a new minor version can change its API
+    "okta-client-python~=0.3.1",
+]
+
+[project.urls]
+Changes = "https://github.com/redis/redis-py-okta/releases"
+Code = "https://github.com/redis/redis-py-okta"
+Homepage = "https://github.com/redis/redis-py-okta"
+"Issue tracker" = "https://github.com/redis/redis-py-okta/issues"
+
+[tool.setuptools.packages.find]
+include = ["redis_okta"]
+exclude = ["tests", "examples", ".github"]
+
+[tool.setuptools.package-data]
+redis_okta = ["py.typed"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+timeout = 30
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+
+[tool.ruff.lint]
+# The same rules as redis-py
+select = ["E", "F", "FLY", "I", "N", "W"]
+ignore = [
+    "E501", # line too long (taken care of with ruff format)
+    "E741", # ambiguous variable name
+    "N818", # Errors should have Error suffix
+]
