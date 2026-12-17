@@ -50,8 +50,8 @@ jobs:
           pip install -r dev_requirements.txt
           # TODO: remove this install once a redis-py release ships
           # redis.auth.token_credential_provider. Until then redis-py comes
-          # from the branch that adds it.
-          pip install "redis @ git+https://github.com/bobymicroby/redis-py@feat/pluggable-token-credential-provider"
+          # from its master branch, which has it.
+          pip install "redis @ git+https://github.com/redis/redis-py@master"
           pip install -e .
       # The integration tests are skipped here: they need an Okta authorization
       # server and a Redis database, see tests/test_integration.py.
