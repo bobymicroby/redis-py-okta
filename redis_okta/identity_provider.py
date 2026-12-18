@@ -243,6 +243,10 @@ async def _get_auth_code_url(
                 pkce_codes.verifier, pkce_codes.challenge, pkce_codes.challenge_method
             ),
             nonce=_nonce_of(pkce_codes.challenge),
+            # Okta advertises pushed authorization requests, and the SDK would
+            # then send the challenge to Okta and return a URL that only refers
+            # to it
+            pushed_authorization_request_enabled=False,
         )
     )
 

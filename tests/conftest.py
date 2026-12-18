@@ -39,6 +39,8 @@ class FakeOkta:
         # Answers to the next token requests, before any token is issued: a
         # (status, body) pair, or an exception that the network raises
         self.token_failures: list[tuple[int, dict | str] | Exception] = []
+        # The number of pushed authorization requests (PAR) that arrived
+        self.pushed_authorization_requests = 0
         self.refresh_token: str | None = REFRESH_TOKEN
         self.rotate_refresh_tokens = False
         self.expires_in = 3600
@@ -64,6 +66,8 @@ class FakeOkta:
                     "authorization_endpoint": f"{ISSUER}/v1/authorize",
                     "token_endpoint": f"{ISSUER}/v1/token",
                     "jwks_uri": f"{ISSUER}/v1/keys",
+                    # Okta advertises this endpoint
+                    "pushed_authorization_request_endpoint": f"{ISSUER}/v1/par",
                     "grant_types_supported": ["authorization_code", "refresh_token"],
                 },
             )
@@ -72,6 +76,11 @@ class FakeOkta:
             return _reply(200, {"keys": [{**jwk, "kid": "key-1", "alg": "RS256"}]})
         if path.endswith("/v1/token"):
             return self._token(dict(parse_qsl(request.body.decode())))
+        if path.endswith("/v1/par"):
+            self.pushed_authorization_requests += 1
+            return _reply(
+                201, {"request_uri": "urn:okta:pushed-request", "expires_in": 60}
+            )
         return _reply(404, {})
 
     def _token(self, form: dict[str, str]) -> RawResponse:

@@ -22,17 +22,30 @@ from redis_okta.identity_provider import (
 
 DEFAULT_EXPIRATION_REFRESH_RATIO = 0.7
 DEFAULT_LOWER_REFRESH_BOUND_MILLIS = 0
-DEFAULT_TOKEN_REQUEST_EXECUTION_TIMEOUT_IN_MS = 100
 DEFAULT_MAX_ATTEMPTS = 3
 DEFAULT_DELAY_IN_MS = 1000
-DEFAULT_REQUEST_TIMEOUT_IN_SEC = 10
+DEFAULT_HTTP_TIMEOUT_IN_SEC = 10
 
-DEFAULT_TOKEN_MANAGER_CONFIG = TokenManagerConfig(
-    DEFAULT_EXPIRATION_REFRESH_RATIO,
-    DEFAULT_LOWER_REFRESH_BOUND_MILLIS,
-    DEFAULT_TOKEN_REQUEST_EXECUTION_TIMEOUT_IN_MS,
-    RetryPolicy(DEFAULT_MAX_ATTEMPTS, DEFAULT_DELAY_IN_MS),
-)
+# redis-py requires this argument but never reads it
+_UNUSED_TOKEN_REQUEST_EXECUTION_TIMEOUT_IN_MS = 100
+
+
+def _default_token_manager_config() -> TokenManagerConfig:
+    """
+    Create the default token manager config. Every provider gets its own, so a
+    change to one provider's config does not reach another provider.
+    """
+    return TokenManagerConfig(
+        expiration_refresh_ratio=DEFAULT_EXPIRATION_REFRESH_RATIO,
+        lower_refresh_bound_millis=DEFAULT_LOWER_REFRESH_BOUND_MILLIS,
+        token_request_execution_timeout_in_ms=(
+            _UNUSED_TOKEN_REQUEST_EXECUTION_TIMEOUT_IN_MS
+        ),
+        retry_policy=RetryPolicy(
+            max_attempts=DEFAULT_MAX_ATTEMPTS, delay_in_ms=DEFAULT_DELAY_IN_MS
+        ),
+    )
+
 
 # The username is the access token's `sub` claim and the password is the access
 # token. Redis accepts an Okta token with no username, with `default`, or with the
@@ -52,7 +65,7 @@ class OktaCredentialsProvider(TokenCredentialProvider):
     def __init__(
         self,
         identity_provider: IdentityProviderInterface,
-        token_manager_config: TokenManagerConfig = DEFAULT_TOKEN_MANAGER_CONFIG,
+        token_manager_config: TokenManagerConfig | None = None,
         credentials_mapper: CredentialsMapper = SUB_CREDENTIALS_MAPPER,
     ):
         """
@@ -61,11 +74,14 @@ class OktaCredentialsProvider(TokenCredentialProvider):
         Args:
             identity_provider: The identity provider to request tokens from.
             token_manager_config: Controls when tokens are renewed and how failed
-                requests are retried.
+                requests are retried. Defaults to renewing after 70% of the
+                token's lifetime and retrying up to 3 times, one second apart.
             credentials_mapper: Maps a token to the credentials used to
                 authenticate with Redis. By default, the access token's ``sub``
                 claim is the username and the access token is the password.
         """
+        if token_manager_config is None:
+            token_manager_config = _default_token_manager_config()
         super().__init__(identity_provider, token_manager_config, credentials_mapper)
 
 
@@ -75,8 +91,8 @@ def create_from_refresh_token(
     refresh_token: str,
     scopes: Sequence[str] | None = None,
     on_refresh_token_change: Callable[[str], None] | None = None,
-    timeout: float | None = DEFAULT_REQUEST_TIMEOUT_IN_SEC,
-    token_manager_config: TokenManagerConfig = DEFAULT_TOKEN_MANAGER_CONFIG,
+    http_timeout: float | None = DEFAULT_HTTP_TIMEOUT_IN_SEC,
+    token_manager_config: TokenManagerConfig | None = None,
     credentials_mapper: CredentialsMapper = SUB_CREDENTIALS_MAPPER,
 ) -> OktaCredentialsProvider:
     """
@@ -98,8 +114,8 @@ def create_from_refresh_token(
             the refresh token, which is also the default.
         on_refresh_token_change: Called with the new refresh token when Okta
             replaces the current one (refresh token rotation).
-        timeout: Timeout in seconds for each request to Okta. ``None`` disables
-            the timeout.
+        http_timeout: Timeout in seconds for each HTTPS request to Okta.
+            ``None`` disables the timeout.
         token_manager_config: Controls when tokens are renewed and how failed
             requests are retried.
         credentials_mapper: Maps a token to the credentials used to authenticate
@@ -109,7 +125,7 @@ def create_from_refresh_token(
         An ``OktaCredentialsProvider`` instance.
     """
     idp = OktaIdentityProvider(
-        _create_configuration(issuer, client_id, timeout),
+        _create_configuration(issuer, client_id, http_timeout),
         refresh_token=refresh_token,
         scopes=scopes,
         on_refresh_token_change=on_refresh_token_change,
@@ -142,8 +158,8 @@ class AuthorizationCodeWithPKCE:
         client_id: str,
         redirect_uri: str,
         scopes: Sequence[str] | None = None,
-        timeout: float | None = DEFAULT_REQUEST_TIMEOUT_IN_SEC,
-        token_manager_config: TokenManagerConfig = DEFAULT_TOKEN_MANAGER_CONFIG,
+        http_timeout: float | None = DEFAULT_HTTP_TIMEOUT_IN_SEC,
+        token_manager_config: TokenManagerConfig | None = None,
         credentials_mapper: CredentialsMapper = SUB_CREDENTIALS_MAPPER,
     ):
         """
@@ -157,8 +173,8 @@ class AuthorizationCodeWithPKCE:
                 must be one of the Okta application's sign-in redirect URIs.
             scopes: Scopes to request in addition to ``openid`` and
                 ``offline_access``, which are always requested.
-            timeout: Timeout in seconds for each request to Okta. ``None``
-                disables the timeout.
+            http_timeout: Timeout in seconds for each HTTPS request to Okta.
+                ``None`` disables the timeout.
             token_manager_config: Controls when tokens are renewed and how failed
                 requests are retried.
             credentials_mapper: Maps a token to the credentials used to
@@ -168,7 +184,7 @@ class AuthorizationCodeWithPKCE:
         self._configuration = _create_configuration(
             issuer,
             client_id,
-            timeout,
+            http_timeout,
             redirect_uri,
             list(dict.fromkeys([*(scopes or ()), *REQUIRED_SCOPES])),
         )

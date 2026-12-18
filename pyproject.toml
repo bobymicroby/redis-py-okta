@@ -26,10 +26,8 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    # TODO before publishing: raise this to the first redis-py release that ships
-    # redis.auth.token_credential_provider. Releases up to 8.2.1 do not have it;
-    # until then, install redis-py from its repository.
-    "redis>=8.2.0",
+    # The first redis-py release that has redis.auth.token_credential_provider
+    "redis>=8.3.0b1",
     "PyJWT>=2.15.0,<3",
     # The Okta Client SDK is in alpha, so a new minor version can change its API
     "okta-client-python~=0.3.1",

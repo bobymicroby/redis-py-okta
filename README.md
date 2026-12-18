@@ -17,7 +17,7 @@ using Okta.
 ## Requirements
 
 - Python `>= 3.11`
-- A redis-py version that includes `redis.auth.token_credential_provider`
+- redis-py `>= 8.3.0b1`
 - A Redis server configured to accept access tokens from your Okta authorization
   server
 - An Okta application and authorization server set up as described in
@@ -216,13 +216,23 @@ credential_provider = create_from_refresh_token(
     token_manager_config=TokenManagerConfig(
         expiration_refresh_ratio=0.8,
         lower_refresh_bound_millis=0,
+        # Required by redis-py, but not used
         token_request_execution_timeout_in_ms=100,
         retry_policy=RetryPolicy(max_attempts=5, delay_in_ms=500),
     ),
 )
 ```
 
-`timeout` is the timeout in seconds for each request to Okta. The default is 10.
+## Timeouts
+
+`http_timeout` is the timeout in seconds for each HTTPS request to Okta. The
+default is 10, and `None` disables it.
+
+A token request makes two HTTPS requests one after the other: one for the
+authorization server's discovery document and one for the token. An attempt can
+therefore take up to twice `http_timeout`. When Okta is unavailable, the attempt
+is repeated according to the retry policy, so with the defaults a token request
+can take up to four attempts of 20 seconds each, plus one second between them.
 
 ## Error handling
 
@@ -240,10 +250,19 @@ A token request can fail in one of two ways:
 If the first token request fails, the error is raised by the command that opens
 the connection.
 
-If a renewal fails, the error does not reach your code: redis-py raises it
-inside the renewal timer, where it is only logged. Existing connections keep
-their current token, and a new token is requested the next time a connection is
-opened after that token has expired.
+If a renewal fails, redis-py logs a warning and tries again: first after about
+one second, then after longer waits of up to 30 seconds, until a renewal
+succeeds. This applies to final errors too. Existing connections keep their
+current token in the meantime.
+
+Each failed renewal is also passed to the callback registered on the credential
+provider:
+
+```python
+credential_provider.on_error(lambda error: print("Token renewal failed:", error))
+```
+
+With the asyncio client, the callback must be a coroutine function.
 
 ## Limitations
 

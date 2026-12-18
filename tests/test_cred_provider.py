@@ -6,7 +6,11 @@ import pytest
 from okta_client.authfoundation import OAuth2Error
 from redis.auth.err import RequestTokenErr
 
-from redis_okta import AuthorizationCodeWithPKCE, create_from_refresh_token
+from redis_okta import (
+    DEFAULT_MAX_ATTEMPTS,
+    AuthorizationCodeWithPKCE,
+    create_from_refresh_token,
+)
 from tests.conftest import (
     CLIENT_ID,
     INVALID_GRANT,
@@ -179,6 +183,27 @@ class TestRefreshToken:
         assert len(okta.token_requests) == 3
 
 
+class TestDefaultTokenManagerConfig:
+    def test_every_provider_has_its_own_config(self, managed):
+        first = managed(create_from_refresh_token(ISSUER, CLIENT_ID, REFRESH_TOKEN))
+        second = managed(create_from_refresh_token(ISSUER, CLIENT_ID, REFRESH_TOKEN))
+
+        first._token_mgr._config.get_retry_policy().max_attempts = 7
+
+        retry_policy = second._token_mgr._config.get_retry_policy()
+        assert retry_policy.get_max_attempts() == DEFAULT_MAX_ATTEMPTS
+
+    def test_every_sign_in_has_its_own_config(self, okta, managed):
+        flow = AuthorizationCodeWithPKCE(ISSUER, CLIENT_ID, REDIRECT_URI)
+        first = managed(flow.create_credential_provider("code-0", "verifier"))
+        second = managed(flow.create_credential_provider("code-1", "verifier"))
+
+        first._token_mgr._config.get_retry_policy().max_attempts = 7
+
+        retry_policy = second._token_mgr._config.get_retry_policy()
+        assert retry_policy.get_max_attempts() == DEFAULT_MAX_ATTEMPTS
+
+
 class TestAuthorizationCodeWithPKCE:
     def test_auth_code_url_carries_the_challenge_and_not_the_verifier(self, okta):
         flow = authorization_code_with_pkce(scopes=["profile"])
@@ -195,6 +220,7 @@ class TestAuthorizationCodeWithPKCE:
         assert query["code_challenge"] == pkce_codes.challenge
         assert query["code_challenge_method"] == "S256"
         assert pkce_codes.verifier not in url
+        assert okta.pushed_authorization_requests == 0
 
     def test_sign_in(self, okta, managed):
         flow = authorization_code_with_pkce()

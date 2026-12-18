@@ -1,5 +1,9 @@
 from redis_okta.cred_provider import (
-    DEFAULT_TOKEN_MANAGER_CONFIG,
+    DEFAULT_DELAY_IN_MS,
+    DEFAULT_EXPIRATION_REFRESH_RATIO,
+    DEFAULT_HTTP_TIMEOUT_IN_SEC,
+    DEFAULT_LOWER_REFRESH_BOUND_MILLIS,
+    DEFAULT_MAX_ATTEMPTS,
     SUB_CREDENTIALS_MAPPER,
     AuthorizationCodeWithPKCE,
     OktaCredentialsProvider,
@@ -8,7 +12,11 @@ from redis_okta.cred_provider import (
 from redis_okta.identity_provider import OktaIdentityProvider, PKCECodes
 
 __all__ = [
-    "DEFAULT_TOKEN_MANAGER_CONFIG",
+    "DEFAULT_DELAY_IN_MS",
+    "DEFAULT_EXPIRATION_REFRESH_RATIO",
+    "DEFAULT_HTTP_TIMEOUT_IN_SEC",
+    "DEFAULT_LOWER_REFRESH_BOUND_MILLIS",
+    "DEFAULT_MAX_ATTEMPTS",
     "SUB_CREDENTIALS_MAPPER",
     "AuthorizationCodeWithPKCE",
     "OktaCredentialsProvider",

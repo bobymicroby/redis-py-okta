@@ -15,14 +15,6 @@ pip install -r dev_requirements.txt
 pip install -e .
 ```
 
-redis-okta needs a redis-py version that has
-`redis.auth.token_credential_provider`. If that version has not been released
-yet, install redis-py from its repository:
-
-```bash
-pip install "redis @ git+https://github.com/redis/redis-py@master"
-```
-
 ## Testing
 
 ```bash
