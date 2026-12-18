@@ -250,9 +250,8 @@ A token request can fail in one of two ways:
 If the first token request fails, the error is raised by the command that opens
 the connection.
 
-If a renewal fails, redis-py logs a warning and tries again: first after about
-one second, then after longer waits of up to 30 seconds, until a renewal
-succeeds. This applies to final errors too. Existing connections keep their
+If a renewal fails, redis-py logs a warning and tries again: first within a
+second, then after longer waits of up to 30 seconds, until a renewal succeeds. This applies to final errors too. Existing connections keep their
 current token in the meantime.
 
 Each failed renewal is also passed to the callback registered on the credential
